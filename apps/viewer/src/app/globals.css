@@ -1,0 +1,178 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: #101010;
+  --foreground: #F5F3EF;
+}
+
+@layer base {
+  * {
+    @apply border-gray-800;
+  }
+  
+  body {
+    @apply bg-kephale-black text-kephale-ivory;
+    @apply antialiased;
+  }
+
+  /* Scrollbar personnalisée */
+  ::-webkit-scrollbar {
+    @apply w-2 h-2;
+  }
+
+  ::-webkit-scrollbar-track {
+    @apply bg-gray-900;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    @apply bg-gray-700 rounded-full;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-gray-600;
+  }
+}
+
+@layer components {
+  /* Bouton primaire gold */
+  .btn-primary {
+    @apply bg-gradient-gold text-kephale-black font-semibold;
+    @apply px-6 py-3 rounded-md;
+    @apply hover:scale-105 transition-transform duration-200;
+    @apply focus:outline-none focus:ring-2 focus:ring-kephale-gold focus:ring-offset-2 focus:ring-offset-kephale-black;
+  }
+
+  /* Bouton secondaire */
+  .btn-secondary {
+    @apply bg-gray-800 text-kephale-ivory font-semibold;
+    @apply px-6 py-3 rounded-md;
+    @apply hover:bg-gray-700 transition-colors duration-200;
+    @apply focus:outline-none focus:ring-2 focus:ring-gray-600 focus:ring-offset-2 focus:ring-offset-kephale-black;
+  }
+
+  /* Bouton outline */
+  .btn-outline {
+    @apply border-2 border-kephale-gold text-kephale-gold font-semibold;
+    @apply px-6 py-3 rounded-md;
+    @apply hover:bg-kephale-gold hover:text-kephale-black transition-colors duration-200;
+    @apply focus:outline-none focus:ring-2 focus:ring-kephale-gold focus:ring-offset-2 focus:ring-offset-kephale-black;
+  }
+
+  /* Card de film/série */
+  .content-card {
+    @apply relative overflow-hidden rounded-lg;
+    @apply transition-all duration-300;
+    @apply hover:scale-105 hover:z-10;
+    @apply cursor-pointer;
+  }
+
+  .content-card::after {
+    content: '';
+    @apply absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent;
+    @apply opacity-0 transition-opacity duration-300;
+  }
+
+  .content-card:hover::after {
+    @apply opacity-100;
+  }
+
+  /* Input personnalisé */
+  .input {
+    @apply w-full bg-gray-850 text-kephale-ivory;
+    @apply px-4 py-3 rounded-md;
+    @apply border border-gray-700 focus:border-kephale-gold;
+    @apply focus:outline-none focus:ring-2 focus:ring-kephale-gold/20;
+    @apply placeholder:text-gray-500;
+    @apply transition-colors duration-200;
+  }
+
+  /* Badge */
+  .badge {
+    @apply inline-flex items-center px-3 py-1 rounded-full text-xs font-medium;
+  }
+
+  .badge-gold {
+    @apply bg-kephale-gold/20 text-kephale-gold border border-kephale-gold/30;
+  }
+
+  .badge-purple {
+    @apply bg-kephale-purple/20 text-kephale-purple-light border border-kephale-purple/30;
+  }
+
+  /* Skeleton loader */
+  .skeleton {
+    @apply bg-gray-800 animate-pulse rounded;
+  }
+
+  .skeleton-shimmer {
+    @apply bg-gradient-to-r from-gray-800 via-gray-700 to-gray-800;
+    @apply bg-[length:1000px_100%];
+    @apply animate-shimmer;
+  }
+
+  /* Navigation sticky */
+  .nav-sticky {
+    @apply sticky top-0 z-50;
+    @apply bg-gradient-to-b from-kephale-black via-kephale-black/95 to-transparent;
+    @apply backdrop-blur-sm;
+  }
+
+  /* Hero gradient overlay */
+  .hero-overlay {
+    @apply absolute inset-0;
+    @apply bg-gradient-to-r from-kephale-black via-kephale-black/80 to-transparent;
+  }
+
+  /* Text gradient gold */
+  .text-gradient-gold {
+    @apply bg-gradient-gold bg-clip-text text-transparent;
+  }
+
+  /* Container responsive */
+  .container-viewer {
+    @apply max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8;
+  }
+
+  /* Section spacing */
+  .section-spacing {
+    @apply py-12 md:py-16 lg:py-20;
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  /* Truncate multi-line */
+  .line-clamp-2 {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .line-clamp-3 {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  /* Glass morphism */
+  .glass {
+    @apply bg-gray-900/40 backdrop-blur-xl border border-gray-800/50;
+  }
+
+  /* Focus visible pour accessibilité */
+  .focus-ring {
+    @apply focus:outline-none focus-visible:ring-2 focus-visible:ring-kephale-gold focus-visible:ring-offset-2 focus-visible:ring-offset-kephale-black;
+  }
+
+  /* Safe area pour iPhone / Android */
+  .safe-area-bottom {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}

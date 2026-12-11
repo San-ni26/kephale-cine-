@@ -1,0 +1,73 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: kephale-postgres
+    environment:
+      POSTGRES_USER: kephale
+      POSTGRES_PASSWORD: kephale_dev_password
+      POSTGRES_DB: kephale_cine
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-scripts:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kephale"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: kephale-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  minio:
+    image: minio/minio:latest
+    container_name: kephale-minio
+    environment:
+      MINIO_ROOT_USER: kephale
+      MINIO_ROOT_PASSWORD: kephale_minio_password
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    command: server /data --console-address ":9001"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+
+  createbuckets:
+    image: minio/mc:latest
+    container_name: kephale-mc
+    depends_on:
+      - minio
+    entrypoint: >
+      /bin/sh -c "
+      sleep 10;
+      /usr/bin/mc config host add myminio http://minio:9000 kephale kephale_minio_password;
+      /usr/bin/mc mb myminio/kephale-videos --ignore-existing;
+      /usr/bin/mc mb myminio/kephale-images --ignore-existing;
+      /usr/bin/mc mb myminio/kephale-documents --ignore-existing;
+      /usr/bin/mc anonymous set download myminio/kephale-videos;
+      /usr/bin/mc anonymous set download myminio/kephale-images;
+      exit 0;
+      "
+
+volumes:
+  postgres_data:
+  redis_data:
+  minio_data:

@@ -1,0 +1,1228 @@
+// Schéma Prisma KÉPHALÉ CINÉ - Version Complète en Français
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// ENUMS
+// ============================================
+
+enum RoleUtilisateur {
+  SPECTATEUR
+  CREATEUR
+  MODERATEUR
+  ADMINISTRATEUR
+  SUPER_ADMIN
+}
+
+enum StatutContenu {
+  BROUILLON
+  EN_TRAITEMENT
+  PRET
+  PUBLIE
+  ARCHIVE
+  REJETE
+  EN_REVISION
+}
+
+enum TypeContenu {
+  FILM
+  SERIE
+  DOCUMENTAIRE
+  COURT_METRAGE
+  CLIP
+}
+
+enum StatutAbonnement {
+  ACTIF
+  ANNULE
+  EXPIRE
+  EN_ATTENTE
+  SUSPENDU
+}
+
+enum StatutTransaction {
+  EN_ATTENTE
+  COMPLETEE
+  ECHOUEE
+  REMBOURSEE
+  ANNULEE
+}
+
+enum TypeTransaction {
+  ABONNEMENT
+  LOCATION
+  ACHAT
+  PARTAGE_REVENUS
+  REMBOURSEMENT
+}
+
+enum PeriodeFacturation {
+  MENSUEL
+  TRIMESTRIEL
+  SEMESTRIEL
+  ANNUEL
+}
+
+enum NiveauAcces {
+  GRATUIT
+  BASIQUE
+  PREMIUM
+  EXCLUSIF
+}
+
+enum FournisseurPaiement {
+  STRIPE
+  PAYPAL
+  WAVE
+  ORANGE_MONEY
+  MTN_MOMO
+  MOOV_MONEY
+  CARTE_BANCAIRE
+}
+
+enum TypeMethodePaiement {
+  CARTE
+  MOBILE_MONEY
+  PAYPAL
+  VIREMENT
+}
+
+enum StatutLicence {
+  ACTIVE
+  EXPIREE
+  SUSPENDUE
+  REVOQUEE
+}
+
+enum TypeLicence {
+  EXCLUSIVE
+  NON_EXCLUSIVE
+  TERRITORIALE
+  MONDIALE
+}
+
+enum StatutContrat {
+  BROUILLON
+  EN_NEGOCIATION
+  ACTIF
+  TERMINE
+  RESILIE
+  SUSPENDU
+}
+
+enum TypeNotification {
+  SYSTEME
+  TRANSACTION
+  CONTENU
+  SOCIAL
+  SECURITE
+  MARKETING
+}
+
+enum TypeEvenementAudit {
+  CONNEXION
+  DECONNEXION
+  CREATION
+  MODIFICATION
+  SUPPRESSION
+  ACCES
+  ERREUR
+  SECURITE
+}
+
+enum StatutVerification {
+  EN_ATTENTE
+  VERIFIE
+  REJETE
+}
+
+// ============================================
+// UTILISATEURS ET AUTHENTIFICATION
+// ============================================
+
+model Utilisateur {
+  id                    String                  @id @default(uuid())
+  email                 String                  @unique
+  motDePasse            String
+  prenom                String
+  nom                   String
+  telephone             String?
+  avatar                String?
+  biographie            String?
+  dateNaissance         DateTime?
+  
+  // Sécurité
+  emailVerifie          Boolean                 @default(false)
+  telephoneVerifie      Boolean                 @default(false)
+  doubleAuthentication  Boolean                 @default(false)
+  dernierConnexion      DateTime?
+  tentativesConnexion   Int                     @default(0)
+  compteBloque          Boolean                 @default(false)
+  dateBlocage           DateTime?
+  
+  // Préférences
+  langueInterface       String                  @default("fr")
+  fuseauHoraire         String                  @default("Africa/Dakar")
+  recevoirNotifications Boolean                 @default(true)
+  recevoirNewsletter    Boolean                 @default(true)
+  
+  // Relations
+  roles                 UtilisateurRole[]
+  permissions           UtilisateurPermission[]
+  pays                  Pays?                   @relation(fields: [paysId], references: [id])
+  paysId                String?
+  
+  profilSpectateur      ProfilSpectateur?
+  profilCreateur        ProfilCreateur?
+  
+  films                 Film[]
+  series                Serie[]
+  evaluations           Evaluation[]
+  commentaires          Commentaire[]
+  historiqueVisionnage  HistoriqueVisionnage[]
+  listeLecture          ListeLecture[]
+  favoris               Favori[]
+  
+  abonnements           Abonnement[]
+  transactions          Transaction[]
+  methodePaiements      MethodePaiement[]
+  
+  contratsCrees         Contrat[]               @relation("ContratCreateur")
+  contratsPartenaire    Contrat[]               @relation("ContratPartenaire")
+  
+  remunerations         Remuneration[]
+  notifications         Notification[]
+  sessions              SessionUtilisateur[]
+  tokensRefresh         TokenRefresh[]
+  reinitialisations     ReinitialisationMotDePasse[]
+  verifications         VerificationEmail[]
+  logsAudit             LogAudit[]
+  
+  creeA                 DateTime                @default(now())
+  misAJourA             DateTime                @updatedAt
+  
+  @@index([email])
+  @@index([paysId])
+  @@map("utilisateurs")
+}
+
+model Role {
+  id              String               @id @default(uuid())
+  nom             String               @unique
+  code            RoleUtilisateur      @unique
+  description     String?
+  actif           Boolean              @default(true)
+  
+  permissions     RolePermission[]
+  utilisateurs    UtilisateurRole[]
+  
+  creeA           DateTime             @default(now())
+  misAJourA       DateTime             @updatedAt
+  
+  @@map("roles")
+}
+
+model Permission {
+  id              String                      @id @default(uuid())
+  nom             String                      @unique
+  code            String                      @unique
+  description     String?
+  module          String
+  
+  roles           RolePermission[]
+  utilisateurs    UtilisateurPermission[]
+  
+  creeA           DateTime                    @default(now())
+  
+  @@index([module])
+  @@map("permissions")
+}
+
+model UtilisateurRole {
+  utilisateur     Utilisateur    @relation(fields: [utilisateurId], references: [id], onDelete: Cascade)
+  utilisateurId   String
+  role            Role           @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  roleId          String
+  
+  assignePar      String?
+  dateAssignation DateTime       @default(now())
+  
+  @@id([utilisateurId, roleId])
+  @@map("utilisateur_roles")
+}
+
+model RolePermission {
+  role            Role           @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  roleId          String
+  permission      Permission     @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  permissionId    String
+  
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model UtilisateurPermission {
+  utilisateur     Utilisateur    @relation(fields: [utilisateurId], references: [id], onDelete: Cascade)
+  utilisateurId   String
+  permission      Permission     @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  permissionId    String
+  
+  accorde         Boolean        @default(true)
+  dateAttribution DateTime       @default(now())
+  
+  @@id([utilisateurId, permissionId])
+  @@map("utilisateur_permissions")
+}
+
+// ============================================
+// PROFILS
+// ============================================
+
+model ProfilSpectateur {
+  id                  String     @id @default(uuid())
+  utilisateur         Utilisateur @relation(fields: [utilisateurId], references: [id], onDelete: Cascade)
+  utilisateurId       String      @unique
+  
+  genresFavoris       String[]
+  qualitePreferee     String      @default("auto")
+  lectureAutomatique  Boolean     @default(true)
+  sousTitresActives   Boolean     @default(false)
+  langueSousTitres    String      @default("fr")
+  langueAudio         String      @default("fr")
+  controleParental    Boolean     @default(false)
+  ageMinimum          Int?
+  
+  creeA               DateTime    @default(now())
+  misAJourA           DateTime    @updatedAt
+  
+  @@map("profils_spectateurs")
+}
+
+model ProfilCreateur {
+  id                      String   @id @default(uuid())
+  utilisateur             Utilisateur @relation(fields: [utilisateurId], references: [id], onDelete: Cascade)
+  utilisateurId           String   @unique
+  
+  nomStudio               String
+  description             String?
+  siteWeb                 String?
+  logo                    String?
+  banniere                String?
+  
+  verifie                 Boolean  @default(false)
+  dateVerification        DateTime?
+  
+  pourcentagePartage      Float    @default(70)
+  totalRevenus            Float    @default(0)
+  totalVues               Int      @default(0)
+  nombreContenus          Int      @default(0)
+  
+  // Coordonnées bancaires
+  iban                    String?
+  swift                   String?
+  nomBanque               String?
+  
+  creeA                   DateTime @default(now())
+  misAJourA               DateTime @updatedAt
+  
+  @@map("profils_createurs")
+}
+
+// ============================================
+// GÉOLOCALISATION ET LANGUES
+// ============================================
+
+model Pays {
+  id              String          @id @default(uuid())
+  nom             String
+  code            String          @unique // ISO 3166-1 alpha-2
+  codeAlpha3      String          @unique // ISO 3166-1 alpha-3
+  indicatifTel    String
+  devise          String
+  actif           Boolean         @default(true)
+  
+  utilisateurs    Utilisateur[]
+  licences        Licence[]
+  
+  @@index([code])
+  @@map("pays")
+}
+
+model Langue {
+  id              String          @id @default(uuid())
+  nom             String
+  code            String          @unique // ISO 639-1
+  codeISO3        String          @unique // ISO 639-3
+  actif           Boolean         @default(true)
+  
+  films           FilmLangue[]
+  series          SerieLangue[]
+  sousTitres      SousTitre[]
+  pistesAudio     PisteAudio[]
+  
+  @@index([code])
+  @@map("langues")
+}
+
+// ============================================
+// CONTENUS (Films, Séries, Épisodes)
+// ============================================
+
+model Film {
+  id                      String          @id @default(uuid())
+  titre                   String
+  titreOriginal           String?
+  slug                    String          @unique
+  synopsis                String
+  duree                   Int             // en secondes
+  annee                   Int
+  dateRelease             DateTime?
+  
+  createur                Utilisateur     @relation(fields: [createurId], references: [id])
+  createurId              String
+  
+  statut                  StatutContenu   @default(BROUILLON)
+  typeContenu             TypeContenu     @default(FILM)
+  
+  // Visuels
+  affiche                 String?
+  poster                  String?
+  banniere                String?
+  bande_annonce           String?
+  
+  // Métadonnées
+  genres                  Genre[]
+  motsCles                String[]
+  classification          String?         // PG, PG-13, R, etc.
+  nombreVues              Int             @default(0)
+  notesMoyenne            Float           @default(0)
+  nombreEvaluations       Int             @default(0)
+  
+  // Monétisation
+  niveauAcces             NiveauAcces     @default(PREMIUM)
+  prixLocation            Float?
+  deviseLocation          String?
+  dureeLocation           Int?            // en heures
+  prixAchat               Float?
+  deviseAchat             String?
+  
+  // Relations
+  langues                 FilmLangue[]
+  professionnels          FilmProfessionnel[]
+  medias                  Media[]
+  sousTitres              SousTitre[]
+  pistesAudio             PisteAudio[]
+  evaluations             Evaluation[]
+  commentaires            Commentaire[]
+  historiqueVisionnage    HistoriqueVisionnage[]
+  favoris                 Favori[]
+  listesLecture           ListeLecture[]
+  licences                Licence[]
+  transactions            Transaction[]
+  
+  creeA                   DateTime        @default(now())
+  misAJourA               DateTime        @updatedAt
+  publieA                 DateTime?
+  
+  @@index([slug])
+  @@index([createurId])
+  @@index([statut])
+  @@index([annee])
+  @@map("films")
+}
+
+model Serie {
+  id                      String          @id @default(uuid())
+  titre                   String
+  titreOriginal           String?
+  slug                    String          @unique
+  synopsis                String
+  anneeDebut              Int
+  anneeFin                Int?
+  
+  createur                Utilisateur     @relation(fields: [createurId], references: [id])
+  createurId              String
+  
+  statut                  StatutContenu   @default(BROUILLON)
+  enCours                 Boolean         @default(true)
+  
+  // Visuels
+  affiche                 String?
+  poster                  String?
+  banniere                String?
+  bande_annonce           String?
+  
+  // Métadonnées
+  genres                  Genre[]
+  motsCles                String[]
+  classification          String?
+  nombreVues              Int             @default(0)
+  notesMoyenne            Float           @default(0)
+  nombreEvaluations       Int             @default(0)
+  
+  // Monétisation
+  niveauAcces             NiveauAcces     @default(PREMIUM)
+  
+  // Relations
+  saisons                 Saison[]
+  langues                 SerieLangue[]
+  professionnels          SerieProfessionnel[]
+  evaluations             Evaluation[]
+  commentaires            Commentaire[]
+  favoris                 Favori[]
+  listesLecture           ListeLecture[]
+  licences                Licence[]
+  
+  creeA                   DateTime        @default(now())
+  misAJourA               DateTime        @updatedAt
+  publieA                 DateTime?
+  
+  @@index([slug])
+  @@index([createurId])
+  @@index([statut])
+  @@map("series")
+}
+
+model Saison {
+  id              String          @id @default(uuid())
+  serie           Serie           @relation(fields: [serieId], references: [id], onDelete: Cascade)
+  serieId         String
+  
+  numero          Int
+  titre           String?
+  synopsis        String?
+  affiche         String?
+  annee           Int?
+  
+  episodes        Episode[]
+  
+  creeA           DateTime        @default(now())
+  misAJourA       DateTime        @updatedAt
+  
+  @@unique([serieId, numero])
+  @@index([serieId])
+  @@map("saisons")
+}
+
+model Episode {
+  id                      String          @id @default(uuid())
+  saison                  Saison          @relation(fields: [saisonId], references: [id], onDelete: Cascade)
+  saisonId                String
+  
+  numero                  Int
+  titre                   String
+  synopsis                String?
+  duree                   Int             // en secondes
+  dateRelease             DateTime?
+  
+  // Visuels
+  miniature               String?
+  
+  // Relations
+  medias                  Media[]
+  sousTitres              SousTitre[]
+  pistesAudio             PisteAudio[]
+  historiqueVisionnage    HistoriqueVisionnage[]
+  
+  creeA                   DateTime        @default(now())
+  misAJourA               DateTime        @updatedAt
+  
+  @@unique([saisonId, numero])
+  @@index([saisonId])
+  @@map("episodes")
+}
+
+// ============================================
+// MÉTADONNÉES
+// ============================================
+
+model Genre {
+  id          String     @id @default(uuid())
+  nom         String     @unique
+  slug        String     @unique
+  description String?
+  icone       String?
+  actif       Boolean    @default(true)
+  
+  films       Film[]
+  series      Serie[]
+  
+  @@map("genres")
+}
+
+model Professionnel {
+  id              String                  @id @default(uuid())
+  nom             String
+  prenom          String?
+  nomComplet      String
+  slug            String                  @unique
+  biographie      String?
+  photo           String?
+  dateNaissance   DateTime?
+  nationalite     String?
+  siteWeb         String?
+  
+  films           FilmProfessionnel[]
+  series          SerieProfessionnel[]
+  
+  creeA           DateTime                @default(now())
+  misAJourA       DateTime                @updatedAt
+  
+  @@index([slug])
+  @@map("professionnels")
+}
+
+model FilmProfessionnel {
+  film            Film            @relation(fields: [filmId], references: [id], onDelete: Cascade)
+  filmId          String
+  professionnel   Professionnel   @relation(fields: [professionnelId], references: [id], onDelete: Cascade)
+  professionnelId String
+  
+  role            String          // Réalisateur, Acteur, Scénariste, etc.
+  personnage      String?         // Si acteur
+  ordre           Int             @default(0)
+  
+  @@id([filmId, professionnelId, role])
+  @@index([filmId])
+  @@index([professionnelId])
+  @@map("films_professionnels")
+}
+
+model SerieProfessionnel {
+  serie           Serie           @relation(fields: [serieId], references: [id], onDelete: Cascade)
+  serieId         String
+  professionnel   Professionnel   @relation(fields: [professionnelId], references: [id], onDelete: Cascade)
+  professionnelId String
+  
+  role            String
+  personnage      String?
+  ordre           Int             @default(0)
+  
+  @@id([serieId, professionnelId, role])
+  @@index([serieId])
+  @@index([professionnelId])
+  @@map("series_professionnels")
+}
+
+model FilmLangue {
+  film        Film        @relation(fields: [filmId], references: [id], onDelete: Cascade)
+  filmId      String
+  langue      Langue      @relation(fields: [langueId], references: [id])
+  langueId    String
+  
+  originale   Boolean     @default(false)
+  
+  @@id([filmId, langueId])
+  @@map("films_langues")
+}
+
+model SerieLangue {
+  serie       Serie       @relation(fields: [serieId], references: [id], onDelete: Cascade)
+  serieId     String
+  langue      Langue      @relation(fields: [langueId], references: [id])
+  langueId    String
+  
+  originale   Boolean     @default(false)
+  
+  @@id([serieId, langueId])
+  @@map("series_langues")
+}
+
+// ============================================
+// MÉDIAS (Fichiers vidéo, audio, sous-titres)
+// ============================================
+
+model Media {
+  id              String      @id @default(uuid())
+  
+  // Peut être lié à un film ou un épisode
+  film            Film?       @relation(fields: [filmId], references: [id], onDelete: Cascade)
+  filmId          String?
+  episode         Episode?    @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+  episodeId       String?
+  
+  qualite         String      // 360p, 480p, 720p, 1080p, 4K
+  url             String
+  taille          BigInt      // en bytes
+  format          String      // mp4, webm, etc.
+  debit           Int         // bitrate
+  
+  // Streaming adaptatif
+  urlManifestHLS  String?
+  urlManifestDASH String?
+  
+  duree           Int?        // en secondes
+  
+  // Statut traitement
+  enTraitement    Boolean     @default(false)
+  traite          Boolean     @default(false)
+  erreurTraitement String?
+  
+  creeA           DateTime    @default(now())
+  misAJourA       DateTime    @updatedAt
+  
+  @@index([filmId])
+  @@index([episodeId])
+  @@index([qualite])
+  @@map("medias")
+}
+
+model SousTitre {
+  id          String      @id @default(uuid())
+  
+  // Peut être lié à un film ou un épisode
+  film        Film?       @relation(fields: [filmId], references: [id], onDelete: Cascade)
+  filmId      String?
+  episode     Episode?    @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+  episodeId   String?
+  
+  langue      Langue      @relation(fields: [langueId], references: [id])
+  langueId    String
+  
+  libelle     String      // Ex: "Français (France)", "English (UK)"
+  url         String
+  format      String      // srt, vtt, ass
+  
+  creeA       DateTime    @default(now())
+  
+  @@index([filmId])
+  @@index([episodeId])
+  @@index([langueId])
+  @@map("sous_titres")
+}
+
+model PisteAudio {
+  id          String      @id @default(uuid())
+  
+  // Peut être lié à un film ou un épisode
+  film        Film?       @relation(fields: [filmId], references: [id], onDelete: Cascade)
+  filmId      String?
+  episode     Episode?    @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+  episodeId   String?
+  
+  langue      Langue      @relation(fields: [langueId], references: [id])
+  langueId    String
+  
+  libelle     String
+  url         String?
+  codec       String?     // AAC, MP3, etc.
+  debit       Int?
+  originale   Boolean     @default(false)
+  
+  creeA       DateTime    @default(now())
+  
+  @@index([filmId])
+  @@index([episodeId])
+  @@index([langueId])
+  @@map("pistes_audio")
+}
+
+// ============================================
+// INTERACTIONS UTILISATEURS
+// ============================================
+
+model Evaluation {
+  id              String      @id @default(uuid())
+  utilisateur     Utilisateur @relation(fields: [utilisateurId], references: [id], onDelete: Cascade)
+  utilisateurId   String
+  
+  film            Film?       @relation(fields: [filmId], references: [id], onDelete: Cascade)
+  filmId          String?
+  serie           Serie?      @relation(fields: [serieId], references: [id], onDelete: Cascade)
+  serieId         String?
+  
+  note            Int         // 1 à 5
+  avis            String?
+  
+  creeA           DateTime    @default(now())
+  misAJourA       DateTime    @updatedAt
+  
+  @@unique([utilisateurId, filmId])
+  @@unique([utilisateurId, serieId])
+  @@index([filmId])
+  @@index([serieId])
+  @@map("evaluations")
+}
+
+model Commentaire {
+  id              String          @id @default(uuid())
+  utilisateur     Utilisateur     @relation(fields: [utilisateurId], references: [id], onDelete: Cascade)
+  utilisateurId   String
+  
+  film            Film?           @relation(fields: [filmId], references: [id], onDelete: Cascade)
+  filmId          String?
+  serie           Serie?          @relation(fields: [serieId], references: [id], onDelete: Cascade)
+  serieId         String?
+  
+  contenu         String
+  
+  parent          Commentaire?    @relation("ReponseCommentaire", fields: [parentId], references: [id])
+  parentId        String?
+  reponses        Commentaire[]   @relation("ReponseCommentaire")
+  
+  signale         Boolean         @default(false)
+  masque          Boolean         @default(false)
+  
+  creeA           DateTime        @default(now())
+  misAJourA       DateTime        @updatedAt
+  
+  @@index([filmId])
+  @@index([serieId])
+  @@index([utilisateurId])
+  @@index([parentId])
+  @@map("commentaires")
+}
+
+model HistoriqueVisionnage {
+  id              String      @id @default(uuid())
+  utilisateur     Utilisateur @relation(fields: [utilisateurId], references: [id], onDelete: Cascade)
+  utilisateurId   String
+  
+  film            Film?       @relation(fields: [filmId], references: [id], onDelete: Cascade)
+  filmId          String?
+  episode         Episode?    @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+  episodeId       String?
+  
+  progression     Int         @default(0) // en secondes
+  termine         Boolean     @default(false)
+  derniereVue     DateTime    @default(now())
+  
+  creeA           DateTime    @default(now())
+  misAJourA       DateTime    @updatedAt
+  
+  @@unique([utilisateurId, filmId])
+  @@unique([utilisateurId, episodeId])
+  @@index([utilisateurId])
+  @@index([filmId])
+  @@index([episodeId])
+  @@map("historique_visionnage")
+}
+
+model ListeLecture {
+  id              String      @id @default(uuid())
+  utilisateur     Utilisateur @relation(fields: [utilisateurId], references: [id], onDelete: Cascade)
+  utilisateurId   String
+  
+  film            Film?       @relation(fields: [filmId], references: [id], onDelete: Cascade)
+  filmId          String?
+  serie           Serie?      @relation(fields: [serieId], references: [id], onDelete: Cascade)
+  serieId         String?
+  
+  ajouteA         DateTime    @default(now())
+  
+  @@unique([utilisateurId, filmId])
+  @@unique([utilisateurId, serieId])
+  @@index([utilisateurId])
+  @@map("liste_lecture")
+}
+
+model Favori {
+  id              String      @id @default(uuid())
+  utilisateur     Utilisateur @relation(fields: [utilisateurId], references: [id], onDelete: Cascade)
+  utilisateurId   String
+  
+  film            Film?       @relation(fields: [filmId], references: [id], onDelete: Cascade)
+  filmId          String?
+  serie           Serie?      @relation(fields: [serieId], references: [id], onDelete: Cascade)
+  serieId         String?
+  
+  ajouteA         DateTime    @default(now())
+  
+  @@unique([utilisateurId, filmId])
+  @@unique([utilisateurId, serieId])
+  @@index([utilisateurId])
+  @@map("favoris")
+}
+
+// ============================================
+// LICENCES ET CONTRATS
+// ============================================
+
+model Licence {
+  id              String          @id @default(uuid())
+  
+  film            Film?           @relation(fields: [filmId], references: [id])
+  filmId          String?
+  serie           Serie?          @relation(fields: [serieId], references: [id])
+  serieId         String?
+  
+  typeLicence     TypeLicence
+  statut          StatutLicence   @default(ACTIVE)
+  
+  dateDebut       DateTime
+  dateFin         DateTime
+  
+  // Territoire
+  pays            Pays[]
+  mondiale        Boolean         @default(false)
+  
+  // Droits
+  droitsStreamingBoolean @default(true)
+  droitsTelechargement Boolean @default(false)
+  droitsRediffusion Boolean @default(true)
+  
+  conditions      String?
+  
+  creeA           DateTime        @default(now())
+  misAJourA       DateTime        @updatedAt
+  
+  @@index([filmId])
+  @@index([serieId])
+  @@index([statut])
+  @@map("licences")
+}
+
+model Contrat {
+  id                  String          @id @default(uuid())
+  reference           String          @unique
+  
+  createur            Utilisateur     @relation("ContratCreateur", fields: [createurId], references: [id])
+  createurId          String
+  partenaire          Utilisateur?    @relation("ContratPartenaire", fields: [partenaireId], references: [id])
+  partenaireId        String?
+  
+  statut              StatutContrat   @default(BROUILLON)
+  typeContrat         String          // Distribution, Production, Co-production, etc.
+  
+  dateDebut           DateTime
+  dateFin             DateTime?
+  
+  pourcentageRevenu   Float
+  montantFixe         Float?
+  devise              String          @default("XOF")
+  
+  termesConditions    String
+  documentUrl         String?
+  
+  signePar            String?
+  dateSignature       DateTime?
+  
+  creeA               DateTime        @default(now())
+  misAJourA           DateTime        @updatedAt
+  
+  @@index([createurId])
+  @@index([partenaireId])
+  @@index([statut])
+  @@map("contrats")
+}
+
+// ============================================
+// ABONNEMENTS ET PAIEMENTS
+// ============================================
+
+model PlanAbonnement {
+  id              String              @id @default(uuid())
+  nom             String
+  code            String              @unique
+  description     String
+  
+  prix            Float
+  devise          String              @default("XOF")
+  periode         PeriodeFacturation  @default(MENSUEL)
+  
+  niveauAcces     NiveauAcces         @default(BASIQUE)
+  nombreAppareils Int                 @default(2)
+  telechargement  Boolean             @default(false)
+  qualiteMax      String              @default("1080p")
+  sansPub         Boolean             @default(true)
+  
+  avantages       String[]
+  
+  actif           Boolean             @default(true)
+  ordre           Int                 @default(0)
+  
+  abonnements     Abonnement[]
+  
+  creeA           DateTime            @default(now())
+  misAJourA       DateTime            @updatedAt
+  
+  @@index([actif])
+  @@map("plans_abonnement")
+}
+
+model Abonnement {
+  id                  String              @id @default(uuid())
+  utilisateur         Utilisateur         @relation(fields: [utilisateurId], references: [id])
+  utilisateurId       String
+  plan                PlanAbonnement      @relation(fields: [planId], references: [id])
+  planId              String
+  
+  statut              StatutAbonnement    @default(EN_ATTENTE)
+  
+  dateDebut           DateTime
+  dateFin             DateTime
+  renouvellementAuto  Boolean             @default(true)
+  
+  methodePaiement     MethodePaiement?    @relation(fields: [methodePaiementId], references: [id])
+  methodePaiementId   String?
+  
+  dateAnnulation      DateTime?
+  raisonAnnulation    String?
+  dateSuspension      DateTime?
+  
+  transactions        Transaction[]
+  
+  creeA               DateTime            @default(now())
+  misAJourA           DateTime            @updatedAt
+  
+  @@index([utilisateurId])
+  @@index([planId])
+  @@index([statut])
+  @@map("abonnements")
+}
+
+model MethodePaiement {
+  id              String              @id @default(uuid())
+  utilisateur     Utilisateur         @relation(fields: [utilisateurId], references: [id], onDelete: Cascade)
+  utilisateurId   String
+  
+  fournisseur     FournisseurPaiement
+  type            TypeMethodePaiement
+  
+  // Pour cartes
+  derniers4       String?
+  moisExpiration  Int?
+  anneeExpiration Int?
+  marque          String?
+  
+  // Pour Mobile Money
+  numeroTelephone String?
+  operateur       String?
+  
+  token           String
+  parDefaut       Boolean             @default(false)
+  active          Boolean             @default(true)
+  
+  abonnements     Abonnement[]
+  
+  creeA           DateTime            @default(now())
+  misAJourA       DateTime            @updatedAt
+  
+  @@index([utilisateurId])
+  @@map("methodes_paiement")
+}
+
+model Transaction {
+  id                  String              @id @default(uuid())
+  reference           String              @unique
+  
+  utilisateur         Utilisateur         @relation(fields: [utilisateurId], references: [id])
+  utilisateurId       String
+  
+  type                TypeTransaction
+  statut              StatutTransaction   @default(EN_ATTENTE)
+  
+  montant             Float
+  devise              String              @default("XOF")
+  frais               Float               @default(0)
+  montantNet          Float
+  
+  description         String
+  
+  // Relations optionnelles
+  abonnement          Abonnement?         @relation(fields: [abonnementId], references: [id])
+  abonnementId        String?
+  film                Film?               @relation(fields: [filmId], references: [id])
+  filmId              String?
+  
+  // Paiement
+  fournisseurPaiement FournisseurPaiement
+  idFournisseur       String?
+  
+  metadata            Json?
+  
+  dateTraitement      DateTime?
+  dateEcheance        DateTime?
+  
+  creeA               DateTime            @default(now())
+  misAJourA           DateTime            @updatedAt
+  
+  @@index([utilisateurId])
+  @@index([reference])
+  @@index([statut])
+  @@index([type])
+  @@map("transactions")
+}
+
+// ============================================
+// RÉMUNÉRATIONS
+// ============================================
+
+model Remuneration {
+  id              String          @id @default(uuid())
+  reference       String          @unique
+  
+  utilisateur     Utilisateur     @relation(fields: [utilisateurId], references: [id])
+  utilisateurId   String
+  
+  periode         String          // Ex: "2024-01", "2024-Q1"
+  montant         Float
+  devise          String          @default("XOF")
+  
+  nombreVues      Int             @default(0)
+  revenusGeneres  Float
+  pourcentage     Float
+  
+  statut          String          @default("EN_ATTENTE") // EN_ATTENTE, TRAITEE, PAYEE
+  
+  datePaiement    DateTime?
+  methodePaiement String?
+  
+  details         Json?
+  
+  creeA           DateTime        @default(now())
+  misAJourA       DateTime        @updatedAt
+  
+  @@index([utilisateurId])
+  @@index([periode])
+  @@map("remunerations")
+}
+
+// ============================================
+// NOTIFICATIONS
+// ============================================
+
+model Notification {
+  id              String              @id @default(uuid())
+  utilisateur     Utilisateur         @relation(fields: [utilisateurId], references: [id], onDelete: Cascade)
+  utilisateurId   String
+  
+  type            TypeNotification
+  titre           String
+  message         String
+  
+  lue             Boolean             @default(false)
+  dateLecture     DateTime?
+  
+  lien            String?
+  metadata        Json?
+  
+  creeA           DateTime            @default(now())
+  
+  @@index([utilisateurId])
+  @@index([lue])
+  @@map("notifications")
+}
+
+// ============================================
+// SÉCURITÉ ET AUDIT
+// ============================================
+
+model SessionUtilisateur {
+  id              String      @id @default(uuid())
+  utilisateur     Utilisateur @relation(fields: [utilisateurId], references: [id], onDelete: Cascade)
+  utilisateurId   String
+  
+  jeton           String      @unique
+  
+  adresseIP       String
+  navigateur      String?
+  systemeExploitation String?
+  appareil        String?
+  
+  actif           Boolean     @default(true)
+  dateExpiration  DateTime
+  
+  creeA           DateTime    @default(now())
+  derniereActivite DateTime   @default(now())
+  
+  @@index([utilisateurId])
+  @@index([jeton])
+  @@map("sessions_utilisateurs")
+}
+
+model TokenRefresh {
+  id              String      @id @default(uuid())
+  utilisateur     Utilisateur @relation(fields: [utilisateurId], references: [id], onDelete: Cascade)
+  utilisateurId   String
+  
+  jeton           String      @unique
+  jetonHash       String
+  
+  revoque         Boolean     @default(false)
+  dateRevocation  DateTime?
+  
+  dateExpiration  DateTime
+  
+  creeA           DateTime    @default(now())
+  
+  @@index([utilisateurId])
+  @@index([jeton])
+  @@map("tokens_refresh")
+}
+
+model ReinitialisationMotDePasse {
+  id              String      @id @default(uuid())
+  utilisateur     Utilisateur @relation(fields: [utilisateurId], references: [id], onDelete: Cascade)
+  utilisateurId   String
+  
+  jeton           String      @unique
+  
+  utilise         Boolean     @default(false)
+  dateUtilisation DateTime?
+  
+  dateExpiration  DateTime
+  
+  creeA           DateTime    @default(now())
+  
+  @@index([utilisateurId])
+  @@index([jeton])
+  @@map("reinitialisations_mot_de_passe")
+}
+
+model VerificationEmail {
+  id              String              @id @default(uuid())
+  utilisateur     Utilisateur         @relation(fields: [utilisateurId], references: [id], onDelete: Cascade)
+  utilisateurId   String
+  
+  email           String
+  jeton           String              @unique
+  
+  statut          StatutVerification  @default(EN_ATTENTE)
+  
+  dateVerification DateTime?
+  dateExpiration  DateTime
+  
+  creeA           DateTime            @default(now())
+  
+  @@index([utilisateurId])
+  @@index([jeton])
+  @@map("verifications_email")
+}
+
+model LogAudit {
+  id              String              @id @default(uuid())
+  
+  utilisateur     Utilisateur?        @relation(fields: [utilisateurId], references: [id], onDelete: SetNull)
+  utilisateurId   String?
+  
+  typeEvenement   TypeEvenementAudit
+  action          String
+  entite          String?
+  entiteId        String?
+  
+  donneesAvant    Json?
+  donneesApres    Json?
+  
+  adresseIP       String
+  navigateur      String?
+  metadata        Json?
+  
+  succes          Boolean             @default(true)
+  messageErreur   String?
+  
+  creeA           DateTime            @default(now())
+  
+  @@index([utilisateurId])
+  @@index([typeEvenement])
+  @@index([entite])
+  @@index([creeA])
+  @@map("logs_audit")
+}

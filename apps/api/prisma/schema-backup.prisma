@@ -1,0 +1,373 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  VIEWER
+  CREATOR
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum VideoStatus {
+  DRAFT
+  PROCESSING
+  READY
+  PUBLISHED
+  ARCHIVED
+  REJECTED
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  CANCELLED
+  EXPIRED
+  PENDING
+}
+
+enum TransactionStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+enum TransactionType {
+  SUBSCRIPTION
+  RENTAL
+  PURCHASE
+  REVENUE_SHARE
+}
+
+enum BillingPeriod {
+  MONTHLY
+  QUARTERLY
+  YEARLY
+}
+
+enum VideoAccess {
+  ALL
+  PREMIUM
+  BASIC
+}
+
+enum PaymentProvider {
+  STRIPE
+  PAYPAL
+  WAVE
+  ORANGE_MONEY
+  MTN_MOMO
+}
+
+enum PaymentMethodType {
+  CARD
+  MOBILE_MONEY
+  PAYPAL
+}
+
+model User {
+  id              String           @id @default(uuid())
+  email           String           @unique
+  password        String
+  firstName       String
+  lastName        String
+  role            UserRole         @default(VIEWER)
+  avatarUrl       String?
+  bio             String?
+  locale          String           @default("fr")
+  phoneNumber     String?
+  country         String?
+  emailVerified   Boolean          @default(false)
+  phoneVerified   Boolean          @default(false)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  
+  creatorProfile  CreatorProfile?
+  viewerProfile   ViewerProfile?
+  videos          Video[]
+  subscriptions   Subscription[]
+  transactions    Transaction[]
+  paymentMethods  PaymentMethod[]
+  videoRatings    VideoRating[]
+  comments        Comment[]
+  
+  @@index([email])
+  @@index([role])
+  @@map("users")
+}
+
+model CreatorProfile {
+  id                    String   @id @default(uuid())
+  userId                String   @unique
+  studioName            String
+  description           String?
+  website               String?
+  logoUrl               String?
+  bannerUrl             String?
+  verified              Boolean  @default(false)
+  revenueSharePercentage Float   @default(70)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@map("creator_profiles")
+}
+
+model ViewerProfile {
+  id              String   @id @default(uuid())
+  userId          String   @unique
+  favoriteGenres  String[]
+  preferences     Json     @default("{}")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  watchHistory    WatchHistory[]
+  watchlist       Watchlist[]
+  
+  @@map("viewer_profiles")
+}
+
+model Video {
+  id                  String       @id @default(uuid())
+  title               String
+  description         String
+  slug                String       @unique
+  creatorId           String
+  status              VideoStatus  @default(DRAFT)
+  thumbnailUrl        String?
+  posterUrl           String?
+  trailerUrl          String?
+  duration            Int          @default(0)
+  releaseDate         DateTime?
+  genres              String[]
+  tags                String[]
+  cast                Json         @default("[]")
+  crew                Json         @default("[]")
+  monetization        Json
+  geographicRestriction Json?
+  languages           String[]
+  views               Int          @default(0)
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+  publishedAt         DateTime?
+  
+  creator             User         @relation(fields: [creatorId], references: [id])
+  videoFiles          VideoFile[]
+  subtitles           Subtitle[]
+  ratings             VideoRating[]
+  comments            Comment[]
+  watchHistory        WatchHistory[]
+  watchlist           Watchlist[]
+  transactions        Transaction[]
+  
+  @@index([slug])
+  @@index([creatorId])
+  @@index([status])
+  @@index([genres])
+  @@map("videos")
+}
+
+model VideoFile {
+  id              String   @id @default(uuid())
+  videoId         String
+  quality         String
+  url             String
+  size            BigInt
+  format          String
+  bitrate         Int
+  hlsManifestUrl  String?
+  dashManifestUrl String?
+  createdAt       DateTime @default(now())
+  
+  video           Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  
+  @@index([videoId])
+  @@map("video_files")
+}
+
+model Subtitle {
+  id        String   @id @default(uuid())
+  videoId   String
+  language  String
+  url       String
+  label     String
+  createdAt DateTime @default(now())
+  
+  video     Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  
+  @@index([videoId])
+  @@map("subtitles")
+}
+
+model VideoRating {
+  id        String   @id @default(uuid())
+  videoId   String
+  userId    String
+  rating    Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  video     Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@unique([videoId, userId])
+  @@index([videoId])
+  @@index([userId])
+  @@map("video_ratings")
+}
+
+model Comment {
+  id        String   @id @default(uuid())
+  videoId   String
+  userId    String
+  content   String
+  parentId  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  video     Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parent    Comment? @relation("CommentReplies", fields: [parentId], references: [id])
+  replies   Comment[] @relation("CommentReplies")
+  
+  @@index([videoId])
+  @@index([userId])
+  @@index([parentId])
+  @@map("comments")
+}
+
+model WatchHistory {
+  id        String   @id @default(uuid())
+  profileId String
+  videoId   String
+  progress  Int      @default(0)
+  completed Boolean  @default(false)
+  watchedAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  profile   ViewerProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  video     Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  
+  @@unique([profileId, videoId])
+  @@index([profileId])
+  @@index([videoId])
+  @@map("watch_history")
+}
+
+model Watchlist {
+  id        String   @id @default(uuid())
+  profileId String
+  videoId   String
+  addedAt   DateTime @default(now())
+  
+  profile   ViewerProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  video     Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  
+  @@unique([profileId, videoId])
+  @@index([profileId])
+  @@index([videoId])
+  @@map("watchlist")
+}
+
+model SubscriptionPlan {
+  id              String        @id @default(uuid())
+  name            String
+  description     String
+  price           Float
+  currency        String        @default("USD")
+  billingPeriod   BillingPeriod
+  features        String[]
+  videoAccess     VideoAccess   @default(ALL)
+  maxDevices      Int           @default(2)
+  downloadAllowed Boolean       @default(true)
+  ads             Boolean       @default(false)
+  active          Boolean       @default(true)
+  sortOrder       Int           @default(0)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  
+  subscriptions   Subscription[]
+  
+  @@index([active])
+  @@map("subscription_plans")
+}
+
+model Subscription {
+  id               String              @id @default(uuid())
+  userId           String
+  planId           String
+  status           SubscriptionStatus
+  startDate        DateTime
+  endDate          DateTime
+  autoRenew        Boolean             @default(true)
+  paymentMethodId  String?
+  cancelledAt      DateTime?
+  cancellationReason String?
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+  
+  user             User                @relation(fields: [userId], references: [id])
+  plan             SubscriptionPlan    @relation(fields: [planId], references: [id])
+  transactions     Transaction[]
+  
+  @@index([userId])
+  @@index([planId])
+  @@index([status])
+  @@map("subscriptions")
+}
+
+model PaymentMethod {
+  id         String            @id @default(uuid())
+  userId     String
+  provider   PaymentProvider
+  type       PaymentMethodType
+  last4      String?
+  expiryMonth Int?
+  expiryYear  Int?
+  brand      String?
+  token      String
+  isDefault  Boolean           @default(false)
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+  
+  user       User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([userId])
+  @@map("payment_methods")
+}
+
+model Transaction {
+  id                 String            @id @default(uuid())
+  userId             String
+  type               TransactionType
+  status             TransactionStatus
+  amount             Float
+  currency           String
+  description        String
+  metadata           Json?
+  videoId            String?
+  subscriptionId     String?
+  paymentProvider    String
+  paymentProviderId  String?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  completedAt        DateTime?
+  
+  user               User              @relation(fields: [userId], references: [id])
+  video              Video?            @relation(fields: [videoId], references: [id])
+  subscription       Subscription?     @relation(fields: [subscriptionId], references: [id])
+  
+  @@index([userId])
+  @@index([status])
+  @@index([type])
+  @@index([videoId])
+  @@index([subscriptionId])
+  @@map("transactions")
+}
